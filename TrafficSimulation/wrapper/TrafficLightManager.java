@@ -4,75 +4,65 @@ import cores.TrafficLight;
 import de.tudresden.sumo.cmd.Trafficlight;
 import it.polito.appeal.traci.SumoTraciConnection;
 
+import java.util.List;
+
 public class TrafficLightManager {
-    private SumoTraciConnection sumoConn;
-    private TrafficLight trafficLight;
 
-    public TrafficLightManager(SumoTraciConnection sumoConn, TrafficLight trafficLight) {
-        this.sumoConn = sumoConn;
-        this.trafficLight = trafficLight;
+    private final SumoTraciConnection sumo;
+    private final TrafficLight model;
+
+    public TrafficLightManager(SumoTraciConnection conn, TrafficLight model) {
+        this.sumo = conn;
+        this.model = model;
     }
 
-    public TrafficLight getModel() {
-        return trafficLight;
+    public static TrafficLightManager fromNetworkFile(SumoTraciConnection conn, String netXml, int red, int yellow, int green) {
+        List<String> ids = SumoNetworkLoader.loadTrafficLightIds(netXml);
+
+        if (ids.isEmpty())
+            throw new RuntimeException("No traffic lights found in network file: " + netXml);
+
+        String id = ids.get(0);
+        System.out.println("Using Traffic Light: " + id);
+
+        return new TrafficLightManager(conn, new TrafficLight(id, red, yellow, green));
     }
 
-    public void readFromSUMO() throws Exception {		// Read the real traffic-light state from SUMO and synchronizes core feature
-        String sumoState = (String) sumoConn.do_job_get(
-                Trafficlight.getRedYellowGreenState(trafficLight.getId())
+    public TrafficLight getModel() { return model; }
+
+    public void readFromSUMO() throws Exception {
+        String stateString = (String) sumo.do_job_get(
+                Trafficlight.getRedYellowGreenState(model.getId())
         );
 
-        char c = sumoState.charAt(0); 				// First signal controls the logic
-
-        switch (c) {
-            case 'g': case 'G':
-                trafficLight.setGreenDuration(trafficLight.getState() == TrafficLight.State.GREEN ? 0 : trafficLight.getState().ordinal());
-                break;
-
-            case 'y': case 'Y':
-                trafficLight.setYellowDuration(trafficLight.getState() == TrafficLight.State.YELLOW ? 0 : trafficLight.getState().ordinal());
-                break;
-
-            default:
-                trafficLight.setRedDuration(trafficLight.getState() == TrafficLight.State.RED ? 0 : trafficLight.getState().ordinal());
-        }
+        // Use first signal head as representative
+        char first = stateString.charAt(0);
+        model.applySUMOChar(first);
     }
 
     public void writeToSUMO() throws Exception {
-        String phase;
-
-        switch (trafficLight.getState()) {
-            case GREEN:
-                phase = "g";
-                break;
-            case YELLOW:
-                phase = "y";
-                break;
-            default:
-                phase = "r";
-        }
-
-        String current = (String) sumoConn.do_job_get(
-                Trafficlight.getRedYellowGreenState(trafficLight.getId())
+        String current = (String) sumo.do_job_get(
+                Trafficlight.getRedYellowGreenState(model.getId())
         );
 
-        // Create a full state string based on the current length
-        StringBuilder fullState = new StringBuilder();
-        for (int i = 0; i < current.length(); i++)
-            fullState.append(phase);
+        char c = model.toSUMO();
 
-        sumoConn.do_job_set(
-                Trafficlight.setRedYellowGreenState(trafficLight.getId(), fullState.toString())
+        StringBuilder full = new StringBuilder();		// Build full string
+        for (int i = 0; i < current.length(); i++)
+            full.append(c);
+
+        sumo.do_job_set(
+                Trafficlight.setRedYellowGreenState(model.getId(), full.toString())
         );
     }
 
-    public void toggle() throws Exception {					// toggle light state in GUI
-        trafficLight.toggleState();
+    public void toggle() throws Exception {			// toggle state manually in GUI
+        model.toggleState();
         writeToSUMO();
     }
 
-    public void updateAutomatic() throws Exception {		// looped in simulation engine
-        trafficLight.update();
+    public void updateAutomatic() throws Exception {		// update state automatically 
+        model.update();
         writeToSUMO();
     }
 }

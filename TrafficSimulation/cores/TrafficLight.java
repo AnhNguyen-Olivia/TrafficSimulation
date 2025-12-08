@@ -1,7 +1,6 @@
 package cores;
 
 public class TrafficLight {
-
     public enum State {
         RED, YELLOW, GREEN
     }
@@ -89,6 +88,22 @@ public class TrafficLight {
                     switchTimer = now;
                 }
                 break;
+        }
+    }
+    
+    public char toSUMO() {
+        return switch (state) {
+            case RED -> 'r';
+            case YELLOW -> 'y';
+            case GREEN -> 'g';
+        };
+    }
+
+    public void applySUMOChar(char c) {
+        switch (c) {
+            case 'G', 'g' -> state = State.GREEN;
+            case 'Y', 'y' -> state = State.YELLOW;
+            default -> state = State.RED;
         }
     }
 }

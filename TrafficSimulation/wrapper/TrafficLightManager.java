@@ -16,7 +16,7 @@ public class TrafficLightManager {
     public TrafficLight getModel() {
         return trafficLight;
     }
-
+ 
     public void readFromSUMO() throws Exception {		// Read the real traffic-light state from SUMO and synchronizes core feature
         String sumoState = (String) sumoConn.do_job_get(
                 Trafficlight.getRedYellowGreenState(trafficLight.getId())
